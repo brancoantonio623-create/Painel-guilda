@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel da Guilda</title>
+    <style>
+        :root { --bg: #121212; --panel: #1e1e1e; --text: #e0e0e0; --accent: #ff5722; --border: #333; }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 15px; }
+        h1, h2, h3 { color: var(--accent); margin-top: 0; }
+        .hidden { display: none !important; }
+        .card { background: var(--panel); padding: 15px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 15px; }
+        input, select, button { width: 100%; padding: 10px; margin: 5px 0; border-radius: 5px; border: 1px solid var(--border); background: #2a2a2a; color: var(--text); }
+        button { background: var(--accent); color: white; font-weight: bold; border: none; cursor: pointer; }
+        button:hover { opacity: 0.9; }
+        .nav { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 15px; }
+        .nav button { width: auto; white-space: nowrap; background: var(--panel); border: 1px solid var(--border); }
+        .nav button.active { background: var(--accent); border-color: var(--accent); }
+        .rank-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+        .rank-row:last-child { border-bottom: none; }
+        .rank-pos { font-weight: bold; color: var(--accent); width: 30px; }
+        .rank-name { flex: 1; }
+        .rank-pts { font-weight: bold; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9em; }
+        .btn-del { width: auto; padding: 5px 10px; background: #d32f2f; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+
+    <!-- Tela de Login -->
+    <div id="tela-login" class="card">
+        <h1>Acesso à Guilda</h1>
+        <input type="text" id="login-user" placeholder="Login (ex: admin)">
+        <input type="password" id="login-pass" placeholder="Senha (ex: admin123)">
+        <button onclick="fazerLogin()">Entrar</button>
+        <p id="login-erro" style="color: #ff5252; text-align: center; font-size: 0.9em;"></p>
+    </div>
+
+    <!-- Painel Principal -->
+    <div id="painel" class="hidden">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h2>Painel da Guilda</h2>
+            <button onclick="sair()" style="width: auto; padding: 5px 10px; background: #555;">Sair</button>
+        </div>
+
+        <div class="nav">
+            <button onclick="mudarAba('aba-ranking')" id="btn-abas-ranking" class="active">Ranking</button>
+            <button onclick="mudarAba('aba-membros')" id="btn-abas-membros">Membros</button>
+            <button onclick="mudarAba('aba-atividades')" id="btn-abas-atividades">Atividades</button>
+            <button onclick="mudarAba('aba-regras')" id="btn-abas-regras">Regras</button>
+            <button onclick="mudarAba('aba-avisos')" id="btn-abas-avisos">Avisos</button>
+        </div>
+
+        <!-- Aba Ranking -->
+        <div id="aba-ranking" class="card">
+            <h3>Ranking Geral (Automático)</h3>
+            <div id="lista-ranking"></div>
+        </div>
+
+        <!-- Aba Membros -->
+        <div id="aba-membros" class="card hidden">
+            <h3>Adicionar Membro</h3>
+            <input type="text" id="m-nome" placeholder="Nome (Ex: Kai)">
+            <input type="text" id="m-id" placeholder="ID do Jogo (Ex: 123456789)">
+            <select id="m-funcao">
+                <option value="membro">Membro</option>
+                <option value="oficial">Oficial</option>
+                <option value="vice">Vice-Líder</option>
+            </select>
+            <button onclick="adicionarMembro()">Cadastrar</button>
+            <hr style="border-color: var(--border); margin: 15px 0;">
+            <h3>Membros Cadastrados</h3>
+            <div id="lista-membros"></div>
+        </div>
+
+        <!-- Aba Atividades -->
+        <div id="aba-atividades" class="card hidden">
+            <h3>Lançar Atividade</h3>
+            <select id="a-tipo" onchange="mudarFormularioAtividade()">
+                <option value="gvg">GvG</option>
+                <option value="guerra">Guerra de Guilda</option>
+                <option value="treino">Treino Interno</option>
+                <option value="x1">X1 / Torneio</option>
+            </select>
+            <input type="date" id="a-data">
+            <input type="text" id="a-desc" placeholder="Descrição (Ex: Contra a guilda X)">
+            <select id="a-resultado">
+                <option value="vitoria">Vitória</option>
+                <option value="derrota">Derrota</option>
+                <option value="empate">Empate</option>
+            </select>
+            
+            <h4>Participantes</h4>
+            <div id="lista-participantes-check" style="max-height: 200px; overflow-y: auto; background: #111; padding: 10px; border-radius: 5px;"></div>
+            
+            <button onclick="lancarAtividade()" style="margin-top: 15px;">Salvar Atividade e Calcular Pontos</button>
+            <hr style="border-color: var(--border); margin: 15px 0;">
+            <h3>Histórico</h3>
+            <div id="lista-atividades"></div>
+        </div>
+
+        <!-- Aba Regras -->
+        <div id="aba-regras" class="card hidden">
+            <h3>Regras de Pontuação Automática</h3>
+            <p style="font-size: 0.8em; color: #aaa;">Altere os valores abaixo. A mudança vale para os próximos lançamentos.</p>
+            <div id="lista-regras"></div>
+        </div>
+
+        <!-- Aba Avisos -->
+        <div id="aba-avisos" class="card hidden">
+            <h3>Novo Aviso</h3>
+            <input type="text" id="aviso-texto" placeholder="Escreva o aviso...">
+            <button onclick="adicionarAviso()">Publicar</button>
+            <hr style="border-color: var(--border); margin: 15px 0;">
+            <div id="lista-avisos"></div>
+        </div>
+    </div>
+
+    <script>
+        let membrosGlobais = [];
+
+        // --- LOGIN E NAVEGAÇÃO ---
+        async function fazerLogin() {
+            const login = document.getElementById('login-user').value;
+            const senha = document.getElementById('login-pass').value;
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({login, senha})
+            });
+            const data = await res.json();
+            if (data.sucesso) {
+                document.getElementById('tela-login').classList.add('hidden');
+                document.getElementById('painel').classList.remove('hidden');
+                carregarTudo();
+            } else {
+                document.getElementById('login-erro').innerText = data.erro;
+            }
+        }
+
+        function sair() {
+            fetch('/api/logout', {method: 'POST'});
+            location.reload();
+        }
+
+        function mudarAba(abaId) {
+            document.querySelectorAll('.card').forEach(c => c.classList.add('hidden'));
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById(abaId).classList.remove('hidden');
+            document.getElementById('btn-' + abaId).classList.add('active');
+        }
+
+        // --- CARREGAMENTO GERAL ---
+        async function carregarTudo() {
+            carregarRanking();
+            carregarMembros();
+            carregarRegras();
+            carregarAtividades();
+            carregarAvisos();
+        }
+
+        // --- RANKING ---
+        async function carregarRanking() {
+            const res = await fetch('/api/ranking');
+            if(res.status === 401) return sair();
+            const data = await res.json();
+            const div = document.getElementById('lista-ranking');
+            div.innerHTML = data.map((m, i) => `
+                <div class="rank-row">
+                    <div class="rank-pos">#${i+1}</div>
+                    <div class="rank-name">${m.nome} <br><small style="color:#888">${m.funcao}</small></div>
+                    <div class="rank-pts">${m.total_pontos} pts</div>
+                </div>
+            `).join('');
+        }
+
+        // --- MEMBROS ---
+        async function carregarMembros() {
+            const res = await fetch('/api/membros');
+            membrosGlobais = await res.json();
+            
+            document.getElementById('lista-membros').innerHTML = membrosGlobais.map(m => `
+                <div class="list-item">
+                    <div>${m.nome} (${m.funcao}) - ID: ${m.id_jogo || 'N/A'}</div>
+                    <button class="btn-del" onclick="deletarMembro(${m.id})">X</button>
+                </div>
+            `).join('');
+
+            // Atualiza a lista de checkboxes na aba de atividades
+            document.getElementById('lista-participantes-check').innerHTML = membrosGlobais.map(m => `
+                <div style="display:flex; align-items:center; gap:10px; margin-bottom:5px;">
+                    <input type="checkbox" id="check-mem-${m.id}" style="width:20px;">
+                    <label for="check-mem-${m.id}">${m.nome}</label>
+                    <input type="number" id="kill-mem-${m.id}" placeholder="Kills" style="width: 60px; padding: 2px; margin:0;" min="0" value="0">
+                </div>
+            `).join('');
+        }
+
+        async function adicionarMembro() {
+            const nome = document.getElementById('m-nome').value;
+            const id_jogo = document.getElementById('m-id').value;
+            const funcao = document.getElementById('m-funcao').value;
+            if(!nome) return alert('Nome é obrigatório');
+            
+            await fetch('/api/membros', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({nome, id_jogo, funcao})
+            });
+            document.getElementById('m-nome').value = '';
+            document.getElementById('m-id').value = '';
+            carregarMembros();
+        }
+
+        async function deletarMembro(id) {
+            if(!confirm('Apagar este membro?')) return;
+            await fetch('/api/membros/' + id, {method: 'DELETE'});
+            carregarMembros();
+        }
+
+        // --- ATIVIDADES ---
+        function mudarFormularioAtividade() {
+            // Lógica extra se precisar mudar o form pra X1, etc.
+        }
+
+        async function lancarAtividade() {
+            const tipo = document.getElementById('a-tipo').value;
+            const data = document.getElementById('a-data').value;
+            const descricao = document.getElementById('a-desc').value;
+            const resultado = document.getElementById('a-resultado').value;
+            
+            if(!data) return alert('Coloque a data');
+
+            const participacoes = [];
+            membrosGlobais.forEach(m => {
+                const check = document.getElementById(`check-mem-${m.id}`).checked;
+                const kills = parseInt(document.getElementById(`kill-mem-${m.id}`).value) || 0;
+                if (check) {
+                    participacoes.push({ membro_id: m.id, presenca: 1, kills: kills });
+                }
+            });
+
+            if(participacoes.length === 0) return alert('Selecione pelo menos um participante');
+
+            await fetch('/api/atividades', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({tipo, data, descricao, resultado, participacoes})
+            });
+            
+            alert('Atividade salva e pontos calculados!');
+            document.getElementById('a-desc').value = '';
+            carregarAtividades();
+            carregarRanking();
+        }
+
+        async function carregarAtividades() {
+            const res = await fetch('/api/atividades');
+            const data = await res.json();
+            document.getElementById('lista-atividades').innerHTML = data.map(a => `
+                <div class="list-item">
+                    <div>
+                        <strong>${a.tipo.toUpperCase()}</strong> - ${a.data.split('T')[0]}<br>
+                        <small>${a.descricao} (${a.resultado})</small>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- REGRAS ---
+        async function carregarRegras() {
+            const res = await fetch('/api/regras');
+            const data = await res.json();
+            document.getElementById('lista-regras').innerHTML = data.map(r => `
+                <div class="list-item">
+                    <div><strong>${r.tipo_atividade.toUpperCase()}</strong> - ${r.acontecimento}</div>
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <input type="number" value="${r.pontos}" id="regra-${r.id}" style="width: 70px; padding: 5px; margin:0;">
+                        <button onclick="salvarRegra(${r.id})" style="width:auto; padding: 5px 10px;">OK</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function salvarRegra(id) {
+            const pontos = document.getElementById(`regra-${id}`).value;
+            await fetch(`/api/regras/${id}`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({pontos})
+            });
+            alert('Regra atualizada!');
+        }
+
+        // --- AVISOS ---
+        async function carregarAvisos() {
+            const res = await fetch('/api/avisos');
+            const data = await res.json();
+            document.getElementById('lista-avisos').innerHTML = data.map(a => `
+                <div class="list-item">
+                    <div>${a.texto}</div>
+                    <small style="color:#888">${new Date(a.data).toLocaleDateString('pt-BR')}</small>
+                </div>
+            `).join('');
+        }
+
+        async function adicionarAviso() {
+            const texto = document.getElementById('aviso-texto').value;
+            if(!texto) return;
+            await fetch('/api/avisos', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({texto})
+            });
+            document.getElementById('aviso-texto').value = '';
+            carregarAvisos();
+        }
+
+        // Verifica se já está logado ao abrir a página
+        fetch('/api/me').then(r=>r.json()).then(d => {
+            if(d.logado) {
+                document.getElementById('tela-login').classList.add('hidden');
+                document.getElementById('painel').classList.remove('hidden');
+                carregarTudo();
+            }
+        });
+    </script>
+</body>
+</html>
